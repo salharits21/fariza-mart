@@ -10,11 +10,11 @@
     <Installer
         Path="farizamart.exe"
         Arguments=""
-        InstallLocation="C:\Program Files\My Company\My Product">
+        InstallLocation="C:\Program Files\My Company\Fariza Mart">
     </Installer>
     <PackageInformation
-        PackageName="My Product"
-        PackageDisplayName="My Product"
+        PackageName="Fariza Mart"
+        PackageDisplayName="Fariza Mart"
         PublisherName="CN=My Company"
         PublisherDisplayName="My Company"
         Version="0.1.0.0"
@@ -27,7 +27,7 @@
             <Application
                 Id="com.example.farizamart"
                 Description="A farizamart application"
-                DisplayName="My Product"
+                DisplayName="Fariza Mart"
                 ExecutableName="farizamart.exe"
                 EntryPoint="Windows.FullTrustApplication">
                 
@@ -41,7 +41,7 @@
         </Dependencies>
         <Properties>
             <Framework>false</Framework>
-            <DisplayName>My Product</DisplayName>
+            <DisplayName>Fariza Mart</DisplayName>
             <PublisherDisplayName>My Company</PublisherDisplayName>
             <Description>A farizamart application</Description>
             <Logo>Assets\AppIcon.png</Logo>
