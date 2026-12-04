@@ -136,12 +136,19 @@ body {
 .sidebar {
   width: 260px;
   min-width: 260px;
+  height: 100%;
+  z-index: 20;
+  position: relative;
+}
+
+.sidebar-inner {
+  width: 100%;
+  height: 100%;
   background-color: var(--bg-sidebar);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  height: 100%;
-  z-index: 20;
+  overflow: hidden;
 }
 
 .sidebar-header {
@@ -296,6 +303,88 @@ body {
   background-color: var(--danger-bg);
   border-color: var(--danger-border);
   color: var(--danger);
+}
+
+/* Collapsible sidebar: icon-only when the window is narrow.
+   On hover it expands as an overlay (absolute) so it covers the main
+   content instead of shrinking it. */
+@media (max-width: 1024px) {
+  .sidebar {
+    width: 72px;
+    min-width: 72px;
+  }
+
+  .sidebar-inner {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 72px;
+    transition: width 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  .sidebar-header {
+    justify-content: center;
+    padding: 24px 0;
+  }
+
+  .sidebar-brand-text,
+  .nav-item span,
+  .user-meta,
+  .sidebar-action-btn span {
+    display: none;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 11px 0;
+  }
+
+  .user-profile-chip {
+    justify-content: center;
+    padding: 6px 0;
+  }
+
+  .sidebar-footer {
+    align-items: center;
+  }
+
+  /* Expand on hover as an overlay */
+  .sidebar:hover .sidebar-inner {
+    width: 260px;
+    box-shadow: var(--shadow-xl);
+  }
+
+  .sidebar:hover .sidebar-header {
+    justify-content: flex-start;
+    padding: 24px 20px;
+  }
+
+  .sidebar:hover .sidebar-brand-text {
+    display: block;
+  }
+
+  .sidebar:hover .nav-item {
+    justify-content: flex-start;
+    padding: 11px 14px;
+  }
+
+  .sidebar:hover .nav-item span,
+  .sidebar:hover .sidebar-action-btn span {
+    display: inline;
+  }
+
+  .sidebar:hover .user-meta {
+    display: block;
+  }
+
+  .sidebar:hover .user-profile-chip {
+    justify-content: flex-start;
+    padding: 6px 8px;
+  }
+
+  .sidebar:hover .sidebar-footer {
+    align-items: stretch;
+  }
 }
 
 /* Main Content Area */
@@ -568,6 +657,7 @@ body {
 
 .custom-table {
   width: 100%;
+  min-width: 700px;
   border-collapse: collapse;
   text-align: left;
   font-size: 0.88rem;

@@ -173,6 +173,41 @@ func (s *ReportService) GetDailyReportData(date string) (models.DailyReportData,
 		data.ByEmployee = append(data.ByEmployee, et)
 	}
 
+	// Operational & restock expenses for the report date
+	expRows, err := s.db.Query(`
+		SELECT e.id, e.category, e.description, e.amount, e.expense_date, e.recorded_by,
+			COALESCE(NULLIF(u.display_name, ''), u.username, 'Staf') AS recorded_by_name,
+			e.created_at
+		FROM operational_expenses e
+		LEFT JOIN users u ON e.recorded_by = u.id
+		WHERE e.expense_date = ?
+		ORDER BY e.id ASC
+	`, date)
+	if err != nil {
+		return data, err
+	}
+	defer expRows.Close()
+
+	for expRows.Next() {
+		var exp models.OperationalExpense
+		if err := expRows.Scan(&exp.ID, &exp.Category, &exp.Description, &exp.Amount,
+			&exp.ExpenseDate, &exp.RecordedBy, &exp.RecordedByName, &exp.CreatedAt); err != nil {
+			return data, err
+		}
+		if exp.Category == "restock" {
+			data.TotalRestockExpense += exp.Amount
+		} else {
+			data.TotalOperationalExpense += exp.Amount
+		}
+		data.TotalExpenses += exp.Amount
+		data.Expenses = append(data.Expenses, exp)
+	}
+	if err := expRows.Err(); err != nil {
+		return data, err
+	}
+
+	data.NetCashFlow = data.TotalRevenue - data.TotalExpenses
+
 	return data, nil
 }
 
@@ -220,6 +255,10 @@ func (s *ReportService) GenerateDailyReport(date string) ([]byte, error) {
 	pdf.CellFormat(colW, 6, fmt.Sprintf("Total Omzet: Rp %s", formatCurrency(data.TotalRevenue)), "", 0, "L", false, 0, "")
 	pdf.CellFormat(colW, 6, fmt.Sprintf("Jumlah Transaksi: %d", data.TotalTransactions), "", 0, "L", false, 0, "")
 	pdf.CellFormat(colW, 6, fmt.Sprintf("Item Terjual: %d", data.TotalItemsSold), "", 1, "L", false, 0, "")
+	pdf.CellFormat(colW, 6, fmt.Sprintf("Restok/Kulakan: Rp %s", formatCurrency(data.TotalRestockExpense)), "", 0, "L", false, 0, "")
+	pdf.CellFormat(colW, 6, fmt.Sprintf("Operasional Rutin: Rp %s", formatCurrency(data.TotalOperationalExpense)), "", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 10)
+	pdf.CellFormat(colW, 6, fmt.Sprintf("Arus Kas Bersih: Rp %s", formatCurrency(data.NetCashFlow)), "", 1, "L", false, 0, "")
 	pdf.Ln(6)
 
 	// ==================== Stock Report Table ====================
@@ -260,6 +299,50 @@ func (s *ReportService) GenerateDailyReport(date string) ([]byte, error) {
 	if len(data.StockReport) == 0 {
 		pdf.SetFont("Arial", "I", 9)
 		pdf.CellFormat(175, 6, "Tidak ada data produk", "1", 1, "C", false, 0, "")
+	}
+
+	// ==================== Operational & Restock Expenses Table ====================
+	if len(data.Expenses) > 0 {
+		pdf.Ln(8)
+		if pdf.GetY() > 240 {
+			pdf.AddPage()
+		}
+
+		pdf.SetFont("Arial", "B", 12)
+		pdf.CellFormat(0, 8, "Rincian Biaya Operasional & Restok", "", 1, "L", false, 0, "")
+		pdf.Ln(2)
+
+		pdf.SetFont("Arial", "B", 9)
+		pdf.SetFillColor(41, 98, 235)
+		pdf.SetTextColor(255, 255, 255)
+		pdf.CellFormat(10, 7, "No", "1", 0, "C", true, 0, "")
+		pdf.CellFormat(32, 7, "Kategori", "1", 0, "C", true, 0, "")
+		pdf.CellFormat(78, 7, "Keterangan", "1", 0, "L", true, 0, "")
+		pdf.CellFormat(25, 7, "Dicatat", "1", 0, "L", true, 0, "")
+		pdf.CellFormat(30, 7, "Nominal", "1", 0, "R", true, 0, "")
+		pdf.Ln(-1)
+
+		pdf.SetFont("Arial", "", 9)
+		pdf.SetTextColor(0, 0, 0)
+		for i, exp := range data.Expenses {
+			if pdf.GetY() > 265 {
+				pdf.AddPage()
+			}
+			fillColor := i%2 == 0
+			if fillColor {
+				pdf.SetFillColor(240, 245, 255)
+			}
+			catLabel := "Operasional"
+			if exp.Category == "restock" {
+				catLabel = "Restok"
+			}
+			pdf.CellFormat(10, 6, fmt.Sprintf("%d", i+1), "1", 0, "C", fillColor, 0, "")
+			pdf.CellFormat(32, 6, catLabel, "1", 0, "C", fillColor, 0, "")
+			pdf.CellFormat(78, 6, exp.Description, "1", 0, "L", fillColor, 0, "")
+			pdf.CellFormat(25, 6, exp.RecordedByName, "1", 0, "L", fillColor, 0, "")
+			pdf.CellFormat(30, 6, fmt.Sprintf("Rp %s", formatCurrency(exp.Amount)), "1", 0, "R", fillColor, 0, "")
+			pdf.Ln(-1)
+		}
 	}
 
 	// ==================== Transactions by Employee ====================
@@ -393,6 +476,10 @@ func (s *ReportService) buildPDF(data models.DailyReportData, date string) *fpdf
 	pdf.CellFormat(colW, 6, fmt.Sprintf("Total Omzet: Rp %s", formatCurrency(data.TotalRevenue)), "", 0, "L", false, 0, "")
 	pdf.CellFormat(colW, 6, fmt.Sprintf("Jumlah Transaksi: %d", data.TotalTransactions), "", 0, "L", false, 0, "")
 	pdf.CellFormat(colW, 6, fmt.Sprintf("Item Terjual: %d", data.TotalItemsSold), "", 1, "L", false, 0, "")
+	pdf.CellFormat(colW, 6, fmt.Sprintf("Restok/Kulakan: Rp %s", formatCurrency(data.TotalRestockExpense)), "", 0, "L", false, 0, "")
+	pdf.CellFormat(colW, 6, fmt.Sprintf("Operasional Rutin: Rp %s", formatCurrency(data.TotalOperationalExpense)), "", 0, "L", false, 0, "")
+	pdf.SetFont("Arial", "B", 10)
+	pdf.CellFormat(colW, 6, fmt.Sprintf("Arus Kas Bersih: Rp %s", formatCurrency(data.NetCashFlow)), "", 1, "L", false, 0, "")
 	pdf.Ln(6)
 
 	// Stock table
@@ -431,6 +518,50 @@ func (s *ReportService) buildPDF(data models.DailyReportData, date string) *fpdf
 	if len(data.StockReport) == 0 {
 		pdf.SetFont("Arial", "I", 9)
 		pdf.CellFormat(175, 6, "Tidak ada data produk", "1", 1, "C", false, 0, "")
+	}
+
+	// ==================== Operational & Restock Expenses Table ====================
+	if len(data.Expenses) > 0 {
+		pdf.Ln(8)
+		if pdf.GetY() > 240 {
+			pdf.AddPage()
+		}
+
+		pdf.SetFont("Arial", "B", 12)
+		pdf.CellFormat(0, 8, "Rincian Biaya Operasional & Restok", "", 1, "L", false, 0, "")
+		pdf.Ln(2)
+
+		pdf.SetFont("Arial", "B", 9)
+		pdf.SetFillColor(41, 98, 235)
+		pdf.SetTextColor(255, 255, 255)
+		pdf.CellFormat(10, 7, "No", "1", 0, "C", true, 0, "")
+		pdf.CellFormat(32, 7, "Kategori", "1", 0, "C", true, 0, "")
+		pdf.CellFormat(78, 7, "Keterangan", "1", 0, "L", true, 0, "")
+		pdf.CellFormat(25, 7, "Dicatat", "1", 0, "L", true, 0, "")
+		pdf.CellFormat(30, 7, "Nominal", "1", 0, "R", true, 0, "")
+		pdf.Ln(-1)
+
+		pdf.SetFont("Arial", "", 9)
+		pdf.SetTextColor(0, 0, 0)
+		for i, exp := range data.Expenses {
+			if pdf.GetY() > 265 {
+				pdf.AddPage()
+			}
+			fillColor := i%2 == 0
+			if fillColor {
+				pdf.SetFillColor(240, 245, 255)
+			}
+			catLabel := "Operasional"
+			if exp.Category == "restock" {
+				catLabel = "Restok"
+			}
+			pdf.CellFormat(10, 6, fmt.Sprintf("%d", i+1), "1", 0, "C", fillColor, 0, "")
+			pdf.CellFormat(32, 6, catLabel, "1", 0, "C", fillColor, 0, "")
+			pdf.CellFormat(78, 6, exp.Description, "1", 0, "L", fillColor, 0, "")
+			pdf.CellFormat(25, 6, exp.RecordedByName, "1", 0, "L", fillColor, 0, "")
+			pdf.CellFormat(30, 6, fmt.Sprintf("Rp %s", formatCurrency(exp.Amount)), "1", 0, "R", fillColor, 0, "")
+			pdf.Ln(-1)
+		}
 	}
 
 	// Employee sections

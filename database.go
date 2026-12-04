@@ -25,7 +25,6 @@ CREATE TABLE IF NOT EXISTS products (
 	name TEXT NOT NULL,
 	category TEXT DEFAULT '',
 	sell_price REAL NOT NULL DEFAULT 0,
-	cost_price REAL DEFAULT 0,
 	stock INTEGER NOT NULL DEFAULT 0,
 	unit TEXT DEFAULT 'pcs',
 	is_active INTEGER NOT NULL DEFAULT 1,
@@ -70,12 +69,25 @@ CREATE TABLE IF NOT EXISTS stock_withdrawals (
 	FOREIGN KEY (withdrawn_by) REFERENCES users(id)
 );
 
+CREATE TABLE IF NOT EXISTS operational_expenses (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	category TEXT NOT NULL,
+	description TEXT NOT NULL,
+	amount REAL NOT NULL DEFAULT 0,
+	expense_date TEXT NOT NULL,
+	recorded_by INTEGER NOT NULL,
+	created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+	FOREIGN KEY (recorded_by) REFERENCES users(id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_transactions_created_at ON transactions(created_at);
 CREATE INDEX IF NOT EXISTS idx_transactions_employee_id ON transactions(employee_id);
 CREATE INDEX IF NOT EXISTS idx_transaction_items_transaction_id ON transaction_items(transaction_id);
 CREATE INDEX IF NOT EXISTS idx_products_is_active ON products(is_active);
 CREATE INDEX IF NOT EXISTS idx_stock_withdrawals_created_at ON stock_withdrawals(created_at);
 CREATE INDEX IF NOT EXISTS idx_stock_withdrawals_product_id ON stock_withdrawals(product_id);
+CREATE INDEX IF NOT EXISTS idx_operational_expenses_date ON operational_expenses(expense_date);
+CREATE INDEX IF NOT EXISTS idx_operational_expenses_category ON operational_expenses(category);
 `
 
 // GetDBPath returns the path to the SQLite database file.
@@ -190,5 +202,46 @@ func migrateDB(db *sql.DB) error {
 		// The new schema joins transactions with users instead of employees
 	}
 
+	// Drop deprecated cost_price column from products table if it still exists
+	var productsTableExists int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='products'`).Scan(&productsTableExists); err != nil {
+		return err
+	}
+	if productsTableExists > 0 {
+		hasCostPrice, err := tableHasColumn(db, "products", "cost_price")
+		if err != nil {
+			return err
+		}
+		if hasCostPrice {
+			log.Println("[DB] Migrating: Dropping 'cost_price' column from products table")
+			if _, err := db.Exec(`ALTER TABLE products DROP COLUMN cost_price`); err != nil {
+				return fmt.Errorf("failed to drop cost_price column: %w", err)
+			}
+		}
+	}
+
 	return nil
+}
+
+func tableHasColumn(db *sql.DB, tableName, columnName string) (bool, error) {
+	rows, err := db.Query(fmt.Sprintf("PRAGMA table_info(%s)", tableName))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var cid int
+		var name, colType string
+		var notNull int
+		var dfltValue sql.NullString
+		var pk int
+		if err := rows.Scan(&cid, &name, &colType, &notNull, &dfltValue, &pk); err != nil {
+			return false, err
+		}
+		if name == columnName {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
 }

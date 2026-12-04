@@ -30,6 +30,14 @@ export function DeleteProduct(id: number): $CancellablePromise<void> {
 }
 
 /**
+ * ExportProductsCSV exports products matching the given filters as ';' separated
+ * CSV text with a UTF-8 BOM so Microsoft Excel (id-ID locale) opens it cleanly.
+ */
+export function ExportProductsCSV(search: string, category: string, status: string): $CancellablePromise<string> {
+    return $Call.ByID(160427599, search, category, status);
+}
+
+/**
  * GetCategories returns a list of unique product categories.
  */
 export function GetCategories(): $CancellablePromise<string[] | null> {
@@ -51,6 +59,17 @@ export function GetProductByID(id: number): $CancellablePromise<models$0.Product
  */
 export function GetProducts(search: string, category: string, status: string): $CancellablePromise<models$0.Product[] | null> {
     return $Call.ByID(3748633137, search, category, status);
+}
+
+/**
+ * ImportProductsCSV imports products from CSV text.
+ * Expected columns: Nama Produk;Kategori;Harga Jual;Stok;Satuan;Status
+ * Both ';' and ',' delimiters are accepted. When updateExisting is true, rows
+ * matching an existing product name (case-insensitive) update that product;
+ * otherwise matching rows are skipped.
+ */
+export function ImportProductsCSV(csvText: string, updateExisting: boolean): $CancellablePromise<models$0.ImportProductsResult> {
+    return $Call.ByID(1448380370, csvText, updateExisting);
 }
 
 /**

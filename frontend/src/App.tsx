@@ -12,6 +12,8 @@ import { HistoryView } from './views/HistoryView';
 import { ReportsView } from './views/ReportsView';
 import { StaffView } from './views/StaffView';
 import { StockWithdrawalView } from './views/StockWithdrawalView';
+import { ExpensesView } from './views/ExpensesView';
+import { FinanceAnalysisView } from './views/FinanceAnalysisView';
 import { ChangePasswordModal } from './views/ChangePasswordModal';
 import { Calendar } from './components/Icons';
 
@@ -140,7 +142,11 @@ const MainAppContent: React.FC = () => {
 
   // Guard tab access for non-admin
   const effectiveTab: TabType =
-    !isAdmin && (currentTab === 'dashboard' || currentTab === 'products' || currentTab === 'staff')
+    !isAdmin &&
+    (currentTab === 'dashboard' ||
+      currentTab === 'products' ||
+      currentTab === 'finance' ||
+      currentTab === 'staff')
       ? 'pos'
       : currentTab;
 
@@ -156,8 +162,12 @@ const MainAppContent: React.FC = () => {
         return 'Riwayat Transaksi';
       case 'withdrawals':
         return 'Pengambilan Stok Produk';
+      case 'expenses':
+        return 'Biaya Operasional & Restok';
       case 'reports':
         return 'Laporan Harian (PDF)';
+      case 'finance':
+        return 'Analisis Keuangan (Admin)';
       case 'staff':
         return 'Kelola Akun Staf / Karyawan';
       default:
@@ -192,6 +202,8 @@ const MainAppContent: React.FC = () => {
           {effectiveTab === 'products' && <ProductsView />}
           {effectiveTab === 'history' && <HistoryView currentUser={currentUser} />}
           {effectiveTab === 'withdrawals' && <StockWithdrawalView />}
+          {effectiveTab === 'expenses' && <ExpensesView currentUser={currentUser} />}
+          {effectiveTab === 'finance' && <FinanceAnalysisView />}
           {effectiveTab === 'reports' && <ReportsView />}
           {effectiveTab === 'staff' && <StaffView />}
         </main>

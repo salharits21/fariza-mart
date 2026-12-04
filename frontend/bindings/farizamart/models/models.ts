@@ -10,6 +10,26 @@ export interface CartItem {
 }
 
 /**
+ * CategorySalesBreakdown aggregates sales by product category
+ */
+export interface CategorySalesBreakdown {
+    "category": string;
+    "total_qty": number;
+    "total_amount": number;
+    "percentage": number;
+}
+
+/**
+ * CreateExpenseRequest is the input for recording an operational/restock expense
+ */
+export interface CreateExpenseRequest {
+    "category": string;
+    "description": string;
+    "amount": number;
+    "expense_date": string;
+}
+
+/**
  * CreateStaffRequest is the input for creating a new employee account
  */
 export interface CreateStaffRequest {
@@ -38,6 +58,18 @@ export interface CreateWithdrawalRequest {
 }
 
 /**
+ * DailyCashFlow represents daily revenue vs expenses for trend charts
+ */
+export interface DailyCashFlow {
+    "date": string;
+    "revenue": number;
+    "restock_expense": number;
+    "operational_expense": number;
+    "total_expense": number;
+    "net_cash_flow": number;
+}
+
+/**
  * DailyReportData holds all data needed to generate the daily PDF report
  */
 export interface DailyReportData {
@@ -46,6 +78,11 @@ export interface DailyReportData {
     "total_revenue": number;
     "total_transactions": number;
     "total_items_sold": number;
+    "total_restock_expense": number;
+    "total_operational_expense": number;
+    "total_expenses": number;
+    "net_cash_flow": number;
+    "expenses": OperationalExpense[] | null;
     "stock_report": StockReportItem[] | null;
     "by_employee": EmployeeTransactions[] | null;
 }
@@ -83,12 +120,81 @@ export interface EmployeeTransactions {
 }
 
 /**
+ * ExpenseSummary holds aggregated expense totals for a filtered period
+ */
+export interface ExpenseSummary {
+    "total_restock": number;
+    "total_operational": number;
+    "total_all": number;
+}
+
+/**
+ * FinancialAnalysisData holds comprehensive financial metrics for admin analysis
+ */
+export interface FinancialAnalysisData {
+    "start_date": string;
+    "end_date": string;
+    "total_revenue": number;
+    "total_transactions": number;
+    "average_transaction": number;
+    "total_items_sold": number;
+    "total_restock_expense": number;
+    "total_operational_expense": number;
+    "total_expenses": number;
+    "net_cash_flow": number;
+    "net_margin_pct": number;
+    "cash_balance": number;
+    "qris_balance": number;
+    "total_balance": number;
+    "withdrawal_qty": number;
+    "withdrawal_value": number;
+    "daily_trend": DailyCashFlow[] | null;
+    "payment_breakdown": PaymentBreakdown[] | null;
+    "category_breakdown": CategorySalesBreakdown[] | null;
+}
+
+/**
+ * ImportProductsResult summarizes a CSV product/menu import.
+ */
+export interface ImportProductsResult {
+    "created": number;
+    "updated": number;
+    "skipped": number;
+    "errors": string[] | null;
+}
+
+/**
  * ImportTransactionsResult summarizes a CSV transaction import.
  */
 export interface ImportTransactionsResult {
     "imported": number;
     "skipped": number;
     "errors": string[] | null;
+}
+
+/**
+ * OperationalExpense represents a store operational or restock expense record.
+ * Category is either "restock" (kulakan/restok barang) or "operational" (operasional rutin).
+ */
+export interface OperationalExpense {
+    "id": number;
+    "category": string;
+    "description": string;
+    "amount": number;
+    "expense_date": string;
+    "recorded_by": number;
+    "recorded_by_name": string;
+    "created_at": string;
+}
+
+/**
+ * PaymentBreakdown aggregates revenue and transaction count by payment method
+ */
+export interface PaymentBreakdown {
+    "method": string;
+    "count": number;
+    "total_amount": number;
+    "percentage": number;
 }
 
 /**
@@ -99,7 +205,6 @@ export interface Product {
     "name": string;
     "category": string;
     "sell_price": number;
-    "cost_price": number;
     "stock": number;
     "unit": string;
     "is_active": boolean;

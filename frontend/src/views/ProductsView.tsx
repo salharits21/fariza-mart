@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import * as ProductService from '../../bindings/farizamart/services/productservice';
-import { Product } from '../../bindings/farizamart/models/models';
-import { Plus, Search, Edit, Trash2, RefreshCw, AlertCircle } from '../components/Icons';
+import { Product, ImportProductsResult } from '../../bindings/farizamart/models/models';
+import { Plus, Search, Edit, Trash2, RefreshCw, AlertCircle, Download, Upload } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 
@@ -25,11 +25,19 @@ export const ProductsView: React.FC = () => {
   const [formName, setFormName] = useState('');
   const [formCategory, setFormCategory] = useState('');
   const [formSellPrice, setFormSellPrice] = useState<number | ''>('');
-  const [formCostPrice, setFormCostPrice] = useState<number | ''>('');
   const [formStock, setFormStock] = useState<number | ''>('');
   const [formUnit, setFormUnit] = useState('pcs');
   const [formIsActive, setFormIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+
+  // Export / Import state
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [updateExistingOnImport, setUpdateExistingOnImport] = useState(false);
+  const [importResult, setImportResult] = useState<ImportProductsResult | null>(null);
+  const [isImportResultModalOpen, setIsImportResultModalOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { showToast } = useToast();
 
@@ -61,7 +69,6 @@ export const ProductsView: React.FC = () => {
     setFormName('');
     setFormCategory('');
     setFormSellPrice('');
-    setFormCostPrice('');
     setFormStock('');
     setFormUnit('pcs');
     setFormIsActive(true);
@@ -73,7 +80,6 @@ export const ProductsView: React.FC = () => {
     setFormName(prod.name);
     setFormCategory(prod.category || '');
     setFormSellPrice(prod.sell_price);
-    setFormCostPrice(prod.cost_price || '');
     setFormStock(prod.stock);
     setFormUnit(prod.unit || 'pcs');
     setFormIsActive(prod.is_active);
@@ -102,7 +108,6 @@ export const ProductsView: React.FC = () => {
         name: formName.trim(),
         category: formCategory.trim(),
         sell_price: Number(formSellPrice),
-        cost_price: Number(formCostPrice) || 0,
         stock: Number(formStock),
         unit: formUnit.trim() || 'pcs',
         is_active: formIsActive,
@@ -147,6 +152,69 @@ export const ProductsView: React.FC = () => {
     return 'Rp ' + Math.round(val).toLocaleString('id-ID');
   };
 
+  const downloadCSVFile = (csvContent: string, filename: string) => {
+    const blob = new Blob([new TextEncoder().encode(csvContent)], {
+      type: 'text/csv;charset=utf-8',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportProducts = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const csv = await ProductService.ExportProductsCSV(searchTerm, selectedCategory, selectedStatus);
+      if (!csv) throw new Error('Data produk kosong');
+      const today = new Date().toISOString().slice(0, 10);
+      downloadCSVFile(csv, `Menu-Produk-${today}.csv`);
+      showToast('Ekspor menu (CSV) berhasil diunduh!', 'success');
+    } catch (err: any) {
+      showToast(err?.message || 'Gagal mengekspor menu', 'danger');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleDownloadTemplate = () => {
+    const sample =
+      '\ufeffNama Produk;Kategori;Harga Jual;Stok;Satuan;Status\r\n' +
+      'Indomie Goreng;Makanan;3500;50;pcs;Aktif\r\n' +
+      'Teh Pucuk Harum 350ml;Minuman;4000;30;botol;Aktif\r\n';
+    downloadCSVFile(sample, 'Template-Impor-Menu.csv');
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || importing) return;
+
+    if (file.size > 10 * 1024 * 1024) {
+      showToast('Ukuran file maksimal 10MB', 'warning');
+      return;
+    }
+
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const result = await ProductService.ImportProductsCSV(text, updateExistingOnImport);
+      setImportResult(result);
+      setIsImportModalOpen(false);
+      setIsImportResultModalOpen(true);
+      loadData();
+    } catch (err: any) {
+      showToast(err?.message || 'Gagal mengimpor menu', 'danger');
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Header & Controls */}
@@ -168,10 +236,37 @@ export const ProductsView: React.FC = () => {
           </p>
         </div>
 
-        <button className="btn btn-primary" onClick={openCreateModal}>
-          <Plus size={18} />
-          <span>Tambah Produk Baru</span>
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            className="btn btn-secondary"
+            onClick={handleExportProducts}
+            disabled={loading || exporting || importing}
+            title="Ekspor daftar menu/produk saat ini ke file CSV"
+          >
+            <Download size={16} />
+            <span>{exporting ? 'Mengekspor...' : 'Ekspor Menu (CSV)'}</span>
+          </button>
+          <button
+            className="btn btn-secondary"
+            onClick={() => setIsImportModalOpen(true)}
+            disabled={loading || exporting || importing}
+            title="Impor daftar menu/produk dari file CSV"
+          >
+            <Upload size={16} />
+            <span>Impor Menu (CSV)</span>
+          </button>
+          <button className="btn btn-primary" onClick={openCreateModal}>
+            <Plus size={18} />
+            <span>Tambah Produk Baru</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            style={{ display: 'none' }}
+            onChange={handleImportFile}
+          />
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
@@ -253,7 +348,6 @@ export const ProductsView: React.FC = () => {
               <th>Nama Produk</th>
               <th>Kategori</th>
               <th>Harga Jual</th>
-              <th>Harga Modal</th>
               <th>Stok</th>
               <th>Satuan</th>
               <th>Status</th>
@@ -263,13 +357,13 @@ export const ProductsView: React.FC = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
                   Memuat data produk...
                 </td>
               </tr>
             ) : products.length === 0 ? (
               <tr>
-                <td colSpan={9} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
+                <td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
                   Tidak ada produk yang cocok dengan pencarian / filter.
                 </td>
               </tr>
@@ -285,9 +379,6 @@ export const ProductsView: React.FC = () => {
                     </td>
                     <td style={{ fontWeight: 600, color: 'var(--primary)' }}>
                       {formatRupiah(p.sell_price)}
-                    </td>
-                    <td style={{ color: 'var(--text-muted)' }}>
-                      {p.cost_price ? formatRupiah(p.cost_price) : '-'}
                     </td>
                     <td>
                       <span
@@ -404,37 +495,20 @@ export const ProductsView: React.FC = () => {
             </datalist>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-            <div className="form-group">
-              <label className="form-label" htmlFor="prod-sell">
-                Harga Jual (Rp) <span style={{ color: 'var(--danger)' }}>*</span>
-              </label>
-              <input
-                id="prod-sell"
-                className="form-control"
-                type="number"
-                min="1"
-                placeholder="15000"
-                value={formSellPrice}
-                onChange={(e) => setFormSellPrice(e.target.value ? Number(e.target.value) : '')}
-                required
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="prod-cost">
-                Harga Modal (Rp) <span style={{ color: 'var(--text-light)' }}>(opsional)</span>
-              </label>
-              <input
-                id="prod-cost"
-                className="form-control"
-                type="number"
-                min="0"
-                placeholder="12000"
-                value={formCostPrice}
-                onChange={(e) => setFormCostPrice(e.target.value ? Number(e.target.value) : '')}
-              />
-            </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="prod-sell">
+              Harga Jual (Rp) <span style={{ color: 'var(--danger)' }}>*</span>
+            </label>
+            <input
+              id="prod-sell"
+              className="form-control"
+              type="number"
+              min="1"
+              placeholder="15000"
+              value={formSellPrice}
+              onChange={(e) => setFormSellPrice(e.target.value ? Number(e.target.value) : '')}
+              required
+            />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
@@ -526,6 +600,198 @@ export const ProductsView: React.FC = () => {
             </p>
           </div>
         </div>
+      </Modal>
+
+      {/* Import Menu Modal */}
+      <Modal
+        isOpen={isImportModalOpen}
+        onClose={() => !importing && setIsImportModalOpen(false)}
+        title="Impor Menu Produk (CSV)"
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setIsImportModalOpen(false)}
+              disabled={importing}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={importing}
+            >
+              <Upload size={16} />
+              <span>{importing ? 'Mengimpor...' : 'Pilih File CSV'}</span>
+            </button>
+          </>
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div
+            style={{
+              padding: '12px 14px',
+              backgroundColor: 'var(--bg-subtle)',
+              borderRadius: 'var(--radius-md)',
+              fontSize: '0.82rem',
+              color: 'var(--text-muted)',
+              lineHeight: 1.5,
+            }}
+          >
+            <div style={{ fontWeight: 600, color: 'var(--text-main)', marginBottom: '4px' }}>
+              Format Kolom CSV
+            </div>
+            <div>
+              <code>Nama Produk;Kategori;Harga Jual;Stok;Satuan;Status</code>
+            </div>
+            <div style={{ marginTop: '6px' }}>
+              Pemisah kolom mendukung <code>;</code> maupun <code>,</code>. Kolom{' '}
+              <strong>Nama Produk</strong> dan <strong>Harga Jual</strong> wajib diisi.
+            </div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={handleDownloadTemplate}
+              style={{ marginTop: '8px', paddingLeft: 0 }}
+            >
+              <Download size={14} />
+              <span>Unduh Contoh Template CSV</span>
+            </button>
+          </div>
+
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              justifyContent: 'space-between',
+              gap: '14px',
+              padding: '12px 14px',
+              border: '1px solid var(--border-color)',
+              borderRadius: 'var(--radius-md)',
+              cursor: 'pointer',
+            }}
+          >
+            <div>
+              <div style={{ fontWeight: 600, fontSize: '0.9rem', color: 'var(--text-main)' }}>
+                Perbarui produk jika nama sudah ada
+              </div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                {updateExistingOnImport
+                  ? 'Aktif: produk dengan nama yang sama akan diperbarui (kategori, harga jual, stok, satuan, status).'
+                  : 'Nonaktif: produk yang sudah ada akan dilewati agar data lama tidak tertimpa.'}
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={updateExistingOnImport}
+              onChange={(e) => setUpdateExistingOnImport(e.target.checked)}
+              style={{
+                width: '18px',
+                height: '18px',
+                marginTop: '2px',
+                accentColor: 'var(--primary)',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            />
+          </label>
+        </div>
+      </Modal>
+
+      {/* Import Result Modal */}
+      <Modal
+        isOpen={isImportResultModalOpen}
+        onClose={() => setIsImportResultModalOpen(false)}
+        title="Hasil Impor Menu"
+        footer={
+          <button className="btn btn-primary" onClick={() => setIsImportResultModalOpen(false)}>
+            Tutup
+          </button>
+        }
+      >
+        {importResult && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr 1fr',
+                gap: '10px',
+              }}
+            >
+              <div
+                style={{
+                  padding: '12px',
+                  backgroundColor: 'var(--success-bg)',
+                  borderRadius: 'var(--radius-md)',
+                  textAlign: 'center',
+                }}
+              >
+                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--success)' }}>
+                  {importResult.created}
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Ditambahkan</div>
+              </div>
+              <div
+                style={{
+                  padding: '12px',
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderRadius: 'var(--radius-md)',
+                  textAlign: 'center',
+                }}
+              >
+                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--primary)' }}>
+                  {importResult.updated}
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Diperbarui</div>
+              </div>
+              <div
+                style={{
+                  padding: '12px',
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderRadius: 'var(--radius-md)',
+                  textAlign: 'center',
+                }}
+              >
+                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                  {importResult.skipped}
+                </div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Dilewati</div>
+              </div>
+            </div>
+
+            {importResult.errors && importResult.errors.length > 0 ? (
+              <div>
+                <p style={{ fontSize: '0.82rem', fontWeight: 600, marginBottom: '6px' }}>
+                  Peringatan ({importResult.errors.length}):
+                </p>
+                <div
+                  style={{
+                    maxHeight: '220px',
+                    overflowY: 'auto',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                    fontSize: '0.78rem',
+                    color: 'var(--warning)',
+                    backgroundColor: 'var(--warning-bg)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '10px 12px',
+                  }}
+                >
+                  {importResult.errors.map((msg, i) => (
+                    <div key={i}>• {msg}</div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Semua baris berhasil diproses tanpa peringatan.
+              </p>
+            )}
+          </div>
+        )}
       </Modal>
     </div>
   );

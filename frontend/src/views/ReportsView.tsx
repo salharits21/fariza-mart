@@ -10,6 +10,7 @@ import {
   TrendingUp,
   Package,
   Receipt,
+  Wallet,
 } from '../components/Icons';
 import { useToast } from '../components/Toast';
 
@@ -209,6 +210,112 @@ export const ReportsView: React.FC = () => {
             </div>
             <div className="stat-sub">Format data resmi</div>
           </div>
+        </div>
+      </div>
+
+      {/* Expense & Net Cashflow Summary */}
+      <div className="stat-grid">
+        <div className="stat-card">
+          <div className="stat-icon blue">
+            <Package size={24} />
+          </div>
+          <div>
+            <div className="stat-label">Restok / Kulakan Hari Ini</div>
+            <div className="stat-value">
+              {loading ? '...' : formatRupiah(reportData?.total_restock_expense || 0)}
+            </div>
+            <div className="stat-sub">Belanja stok barang</div>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon amber">
+            <Wallet size={24} />
+          </div>
+          <div>
+            <div className="stat-label">Operasional Rutin Hari Ini</div>
+            <div className="stat-value">
+              {loading ? '...' : formatRupiah(reportData?.total_operational_expense || 0)}
+            </div>
+            <div className="stat-sub">Listrik, plastik, dll.</div>
+          </div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-icon green">
+            <TrendingUp size={24} />
+          </div>
+          <div>
+            <div className="stat-label">Arus Kas Bersih</div>
+            <div
+              className="stat-value"
+              style={{
+                color:
+                  (reportData?.net_cash_flow || 0) < 0 ? 'var(--danger)' : 'var(--success)',
+              }}
+            >
+              {loading ? '...' : formatRupiah(reportData?.net_cash_flow || 0)}
+            </div>
+            <div className="stat-sub">Omzet dikurangi total pengeluaran</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Operational & Restock Expenses Table */}
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <h3 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Wallet size={18} color="var(--primary)" />
+              <span>Rincian Biaya Operasional & Restok ({selectedDate})</span>
+            </h3>
+            <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+              Catatan pengeluaran kulakan dan operasional rutin pada tanggal terpilih
+            </p>
+          </div>
+        </div>
+
+        <div className="table-container">
+          <table className="custom-table">
+            <thead>
+              <tr>
+                <th style={{ width: '50px' }}>No</th>
+                <th>Kategori</th>
+                <th>Keterangan</th>
+                <th>Dicatat Oleh</th>
+                <th style={{ textAlign: 'right' }}>Nominal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {!reportData?.expenses || reportData.expenses.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-muted)' }}>
+                    Tidak ada catatan pengeluaran pada tanggal ini.
+                  </td>
+                </tr>
+              ) : (
+                reportData.expenses.map((exp, idx) => (
+                  <tr key={exp.id}>
+                    <td style={{ color: 'var(--text-light)', fontWeight: 600 }}>{idx + 1}</td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          exp.category === 'restock' ? 'badge-blue' : 'badge-warning'
+                        }`}
+                      >
+                        {exp.category === 'restock' ? 'Restok / Kulakan' : 'Operasional Rutin'}
+                      </span>
+                    </td>
+                    <td style={{ fontWeight: 500 }}>{exp.description}</td>
+                    <td style={{ color: 'var(--text-muted)' }}>{exp.recorded_by_name}</td>
+                    <td style={{ textAlign: 'right', fontWeight: 700, color: 'var(--danger)' }}>
+                      {formatRupiah(exp.amount)}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 

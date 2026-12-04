@@ -4,6 +4,8 @@
 import * as AuthService from "./authservice.js";
 import * as DashboardService from "./dashboardservice.js";
 import * as EmployeeService from "./employeeservice.js";
+import * as ExpenseService from "./expenseservice.js";
+import * as FinanceService from "./financeservice.js";
 import * as ProductService from "./productservice.js";
 import * as ReportService from "./reportservice.js";
 import * as StockWithdrawalService from "./stockwithdrawalservice.js";
@@ -12,6 +14,8 @@ export {
     AuthService,
     DashboardService,
     EmployeeService,
+    ExpenseService,
+    FinanceService,
     ProductService,
     ReportService,
     StockWithdrawalService,

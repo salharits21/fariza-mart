@@ -40,6 +40,8 @@ func main() {
 	dashboardService := services.NewDashboardService(db)
 	reportService := services.NewReportService(db)
 	stockWithdrawalService := services.NewStockWithdrawalService(db, authService)
+	expenseService := services.NewExpenseService(db, authService)
+	financeService := services.NewFinanceService(db, authService)
 
 	// Create a new Wails application
 	app := application.New(application.Options{
@@ -53,6 +55,8 @@ func main() {
 			application.NewService(dashboardService),
 			application.NewService(reportService),
 			application.NewService(stockWithdrawalService),
+			application.NewService(expenseService),
+			application.NewService(financeService),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
