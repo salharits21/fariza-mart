@@ -180,14 +180,14 @@ func TestFinanceServiceBalancesResetMonthlyAndDeductOperationalFromCash(t *testi
 	if err != nil {
 		t.Fatalf("get financial analysis: %v", err)
 	}
-	if res.CashBalance != -50 {
-		t.Fatalf("expected December cash balance -50, got %v", res.CashBalance)
+	if res.CashBalance != -125 {
+		t.Fatalf("expected December cash balance -125, got %v", res.CashBalance)
 	}
 	if res.QRISBalance != 500 {
 		t.Fatalf("expected December QRIS balance 500, got %v", res.QRISBalance)
 	}
-	if res.TotalBalance != 450 {
-		t.Fatalf("expected combined December balance 450, got %v", res.TotalBalance)
+	if res.TotalBalance != 375 {
+		t.Fatalf("expected combined December balance 375, got %v", res.TotalBalance)
 	}
 }
 
@@ -245,14 +245,14 @@ func TestFinanceExcelBalancesResetAtMonthBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("parse final QRIS balance: %v", err)
 	}
-	if cashBalance != -50 || qrisBalance != 200 {
-		t.Fatalf("expected final December balances cash=-50 and QRIS=200, got cash=%v QRIS=%v", cashBalance, qrisBalance)
+	if cashBalance != -80 || qrisBalance != 200 {
+		t.Fatalf("expected final December balances cash=-80 and QRIS=200, got cash=%v QRIS=%v", cashBalance, qrisBalance)
 	}
 	totalBalance, err := strconv.ParseFloat(rows[len(rows)-1][14], 64)
 	if err != nil {
 		t.Fatalf("parse final combined balance: %v", err)
 	}
-	if totalBalance != 150 {
-		t.Fatalf("expected final combined balance 150, got %v", totalBalance)
+	if totalBalance != 120 {
+		t.Fatalf("expected final combined balance 120, got %v", totalBalance)
 	}
 }

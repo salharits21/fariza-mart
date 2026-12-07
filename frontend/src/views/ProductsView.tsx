@@ -1,14 +1,20 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
 import * as ProductService from '../../bindings/farizamart/services/productservice';
 import { Product, ImportProductsResult } from '../../bindings/farizamart/models/models';
 import { Plus, Search, Edit, Trash2, RefreshCw, AlertCircle, Download, Upload } from '../components/Icons';
 import { Modal } from '../components/Modal';
 import { useToast } from '../components/Toast';
 
+type ProductSortKey = 'id' | 'name' | 'category' | 'sell_price' | 'stock' | 'unit' | 'is_active';
+
 export const ProductsView: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Sorting
+  const [sortKey, setSortKey] = useState<ProductSortKey>('name');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -150,6 +156,62 @@ export const ProductsView: React.FC = () => {
 
   const formatRupiah = (val: number) => {
     return 'Rp ' + Math.round(val).toLocaleString('id-ID');
+  };
+
+  const handleSort = (key: ProductSortKey) => {
+    if (sortKey === key) {
+      setSortDir((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir('asc');
+    }
+  };
+
+  const sortedProducts = useMemo(() => {
+    const copy = [...products];
+    copy.sort((a, b) => {
+      let cmp = 0;
+      switch (sortKey) {
+        case 'id':
+          cmp = a.id - b.id;
+          break;
+        case 'name':
+          cmp = a.name.localeCompare(b.name, 'id-ID', { sensitivity: 'base' });
+          break;
+        case 'category':
+          cmp = (a.category || 'Umum').localeCompare(b.category || 'Umum', 'id-ID', {
+            sensitivity: 'base',
+          });
+          break;
+        case 'sell_price':
+          cmp = a.sell_price - b.sell_price;
+          break;
+        case 'stock':
+          cmp = a.stock - b.stock;
+          break;
+        case 'unit':
+          cmp = (a.unit || 'pcs').localeCompare(b.unit || 'pcs', 'id-ID', {
+            sensitivity: 'base',
+          });
+          break;
+        case 'is_active':
+          cmp = Number(a.is_active) - Number(b.is_active);
+          break;
+      }
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+    return copy;
+  }, [products, sortKey, sortDir]);
+
+  const renderSortIcon = (key: ProductSortKey) => {
+    if (sortKey !== key) {
+      return <span style={{ opacity: 0.35, marginLeft: '4px', fontSize: '0.72rem' }}>⇅</span>;
+    }
+    return (
+      <span style={{ color: 'var(--primary)', marginLeft: '4px', fontSize: '0.72rem' }}>
+        {sortDir === 'asc' ? '▲' : '▼'}
+      </span>
+    );
   };
 
   const downloadCSVFile = (csvContent: string, filename: string) => {
@@ -344,13 +406,55 @@ export const ProductsView: React.FC = () => {
         <table className="custom-table">
           <thead>
             <tr>
-              <th style={{ width: '50px' }}>ID</th>
-              <th>Nama Produk</th>
-              <th>Kategori</th>
-              <th>Harga Jual</th>
-              <th>Stok</th>
-              <th>Satuan</th>
-              <th>Status</th>
+              <th
+                style={{ width: '68px', cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                onClick={() => handleSort('id')}
+                title="Urutkan berdasarkan ID"
+              >
+                ID{renderSortIcon('id')}
+              </th>
+              <th
+                style={{ cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                onClick={() => handleSort('name')}
+                title="Urutkan berdasarkan Nama Produk"
+              >
+                Nama Produk{renderSortIcon('name')}
+              </th>
+              <th
+                style={{ cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                onClick={() => handleSort('category')}
+                title="Urutkan berdasarkan Kategori"
+              >
+                Kategori{renderSortIcon('category')}
+              </th>
+              <th
+                style={{ cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                onClick={() => handleSort('sell_price')}
+                title="Urutkan berdasarkan Harga Jual"
+              >
+                Harga Jual{renderSortIcon('sell_price')}
+              </th>
+              <th
+                style={{ cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                onClick={() => handleSort('stock')}
+                title="Urutkan berdasarkan Stok"
+              >
+                Stok{renderSortIcon('stock')}
+              </th>
+              <th
+                style={{ cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                onClick={() => handleSort('unit')}
+                title="Urutkan berdasarkan Satuan"
+              >
+                Satuan{renderSortIcon('unit')}
+              </th>
+              <th
+                style={{ cursor: 'pointer', userSelect: 'none', whiteSpace: 'nowrap' }}
+                onClick={() => handleSort('is_active')}
+                title="Urutkan berdasarkan Status"
+              >
+                Status{renderSortIcon('is_active')}
+              </th>
               <th style={{ textAlign: 'right' }}>Aksi</th>
             </tr>
           </thead>
@@ -361,14 +465,14 @@ export const ProductsView: React.FC = () => {
                   Memuat data produk...
                 </td>
               </tr>
-            ) : products.length === 0 ? (
+            ) : sortedProducts.length === 0 ? (
               <tr>
                 <td colSpan={8} style={{ textAlign: 'center', padding: '40px', color: 'var(--text-muted)' }}>
                   Tidak ada produk yang cocok dengan pencarian / filter.
                 </td>
               </tr>
             ) : (
-              products.map((p) => {
+              sortedProducts.map((p) => {
                 const isLowStock = p.stock <= 10;
                 return (
                   <tr key={p.id}>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import * as StockWithdrawalService from '../../bindings/farizamart/services/stockwithdrawalservice';
 import * as ProductService from '../../bindings/farizamart/services/productservice';
 import { StockWithdrawal, Product, CreateWithdrawalRequest } from '../../bindings/farizamart/models/models';
@@ -21,8 +21,11 @@ export const StockWithdrawalView: React.FC = () => {
   // Create Modal
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedProductId, setSelectedProductId] = useState<number>(0);
+  const [productQuery, setProductQuery] = useState<string>('');
+  const [isProductDropdownOpen, setIsProductDropdownOpen] = useState<boolean>(false);
   const [qty, setQty] = useState<number>(1);
   const [reason, setReason] = useState<string>('');
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const { showToast } = useToast();
 
@@ -91,11 +94,32 @@ export const StockWithdrawalView: React.FC = () => {
 
   const handleOpenCreate = () => {
     setSelectedProductId(0);
+    setProductQuery('');
+    setIsProductDropdownOpen(false);
     setQty(1);
     setReason('');
     loadProducts();
     setIsCreateOpen(true);
   };
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setIsProductDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const filteredModalProducts = products.filter((p) => {
+    const q = productQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      p.name.toLowerCase().includes(q) ||
+      (p.category || '').toLowerCase().includes(q)
+    );
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -380,28 +404,156 @@ export const StockWithdrawalView: React.FC = () => {
         }
       >
         <form id="create-withdrawal-form" onSubmit={handleSubmit}>
-          <div className="form-group">
+          <div className="form-group" ref={dropdownRef} style={{ position: 'relative' }}>
             <label className="form-label" htmlFor="modal-select-product">
               Pilih Produk Toko <span style={{ color: 'var(--danger)' }}>*</span>
             </label>
-            <select
-              id="modal-select-product"
-              className="form-control"
-              value={selectedProductId}
-              onChange={(e) => {
-                setSelectedProductId(Number(e.target.value));
-                setQty(1);
-              }}
-              required
-              autoFocus
-            >
-              <option value={0}>-- Pilih Produk --</option>
-              {products.map((p) => (
-                <option key={p.id} value={p.id} disabled={p.stock <= 0}>
-                  {p.name} {p.stock <= 0 ? '(Stok Habis)' : `(Tersedia: ${p.stock} ${p.unit})`}
-                </option>
-              ))}
-            </select>
+            <div style={{ position: 'relative' }}>
+              <span
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--text-light)',
+                  display: 'flex',
+                  pointerEvents: 'none',
+                }}
+              >
+                <Search size={15} />
+              </span>
+              <input
+                id="modal-select-product"
+                type="text"
+                className="form-control"
+                style={{ paddingLeft: '36px', paddingRight: '32px' }}
+                placeholder="Klik & ketik kata kunci nama produk..."
+                value={
+                  isProductDropdownOpen
+                    ? productQuery
+                    : selectedProduct
+                    ? `${selectedProduct.name} (Tersedia: ${selectedProduct.stock} ${selectedProduct.unit || 'pcs'})`
+                    : productQuery
+                }
+                onFocus={() => {
+                  setIsProductDropdownOpen(true);
+                  if (selectedProduct) {
+                    setProductQuery('');
+                  }
+                }}
+                onChange={(e) => {
+                  setProductQuery(e.target.value);
+                  setSelectedProductId(0);
+                  setIsProductDropdownOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setIsProductDropdownOpen(false);
+                  }
+                }}
+                autoComplete="off"
+                autoFocus
+              />
+              {(selectedProductId > 0 || productQuery) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedProductId(0);
+                    setProductQuery('');
+                    setIsProductDropdownOpen(true);
+                  }}
+                  title="Reset pilihan produk"
+                  style={{
+                    position: 'absolute',
+                    right: '8px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--text-muted)',
+                    cursor: 'pointer',
+                    fontSize: '1rem',
+                    lineHeight: 1,
+                    padding: '4px',
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {isProductDropdownOpen && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 'calc(100% + 4px)',
+                  left: 0,
+                  right: 0,
+                  maxHeight: '220px',
+                  overflowY: 'auto',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid var(--border)',
+                  borderRadius: 'var(--radius-md)',
+                  boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
+                  zIndex: 50,
+                }}
+              >
+                {filteredModalProducts.length === 0 ? (
+                  <div style={{ padding: '12px 14px', fontSize: '0.84rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                    Produk "{productQuery}" tidak ditemukan
+                  </div>
+                ) : (
+                  filteredModalProducts.map((p) => {
+                    const outOfStock = p.stock <= 0;
+                    const isSelected = p.id === selectedProductId;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        disabled={outOfStock}
+                        onClick={() => {
+                          setSelectedProductId(p.id);
+                          setProductQuery(p.name);
+                          setQty(1);
+                          setIsProductDropdownOpen(false);
+                        }}
+                        style={{
+                          width: '100%',
+                          textAlign: 'left',
+                          padding: '9px 12px',
+                          border: 'none',
+                          borderBottom: '1px solid var(--border)',
+                          backgroundColor: isSelected ? '#eff6ff' : '#ffffff',
+                          cursor: outOfStock ? 'not-allowed' : 'pointer',
+                          opacity: outOfStock ? 0.55 : 1,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: '0.86rem', color: 'var(--text-main)' }}>
+                            {p.name}
+                          </div>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
+                            {p.category || 'Umum'}
+                          </div>
+                        </div>
+                        <span
+                          className={`badge ${
+                            outOfStock ? 'badge-danger' : p.stock <= 10 ? 'badge-warning' : 'badge-success'
+                          }`}
+                          style={{ flexShrink: 0 }}
+                        >
+                          {outOfStock ? 'Habis' : `${p.stock} ${p.unit || 'pcs'}`}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            )}
           </div>
 
           {selectedProduct && (

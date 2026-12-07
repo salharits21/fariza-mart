@@ -265,7 +265,7 @@ export const FinanceAnalysisView: React.FC = () => {
             >
               {loading ? '...' : formatRupiah(data?.cash_balance || 0)}
             </div>
-            <div className="stat-sub">Bulan laporan; dikurangi biaya operasional</div>
+            <div className="stat-sub">Bulan laporan; dikurangi operasional & restok</div>
           </div>
         </div>
 

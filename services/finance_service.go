@@ -100,7 +100,7 @@ func (s *FinanceService) GetFinancialAnalysis(startDate, endDate string) (models
 		data.NetMarginPct = (data.NetCashFlow / data.TotalRevenue) * 100
 	}
 
-	// Account balances are month-to-date; operational expenses are paid from cash.
+	// Account balances are month-to-date; both operational and restock expenses are paid from cash.
 	if err := s.db.QueryRow(`
 		SELECT
 			COALESCE(SUM(CASE WHEN COALESCE(NULLIF(payment_method, ''), 'Tunai') = 'Tunai' THEN total_amount ELSE 0 END), 0),
@@ -110,15 +110,15 @@ func (s *FinanceService) GetFinancialAnalysis(startDate, endDate string) (models
 	`, balanceStartDate, endDate).Scan(&data.CashBalance, &data.QRISBalance); err != nil {
 		return data, fmt.Errorf("gagal menghitung saldo cash dan QRIS: %w", err)
 	}
-	var monthlyOperationalExpense float64
+	var monthlyCashExpense float64
 	if err := s.db.QueryRow(`
 		SELECT COALESCE(SUM(amount), 0)
 		FROM operational_expenses
-		WHERE category = 'operational' AND expense_date >= ? AND expense_date <= ?
-	`, balanceStartDate, endDate).Scan(&monthlyOperationalExpense); err != nil {
-		return data, fmt.Errorf("gagal menghitung pengeluaran operasional bulanan: %w", err)
+		WHERE category IN ('operational', 'restock') AND expense_date >= ? AND expense_date <= ?
+	`, balanceStartDate, endDate).Scan(&monthlyCashExpense); err != nil {
+		return data, fmt.Errorf("gagal menghitung pengeluaran bulanan: %w", err)
 	}
-	data.CashBalance -= monthlyOperationalExpense
+	data.CashBalance -= monthlyCashExpense
 	data.TotalBalance = data.CashBalance + data.QRISBalance
 
 	// 4. Stock withdrawals (non-sales stock out, valued at sell_price)

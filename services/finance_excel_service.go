@@ -238,7 +238,7 @@ func (s *FinanceService) GenerateMonthlyExcelReport(startDate, endDate string) (
 		{"Total Biaya Operasional", summary.TotalOperationalExpense, "currency"},
 		{"Total Pengeluaran", summary.TotalExpenses, "currency"},
 		{"Arus Cash Bersih", summary.NetCashFlow, "currency"},
-		{"Saldo Cash Bulanan (setelah biaya operasional)", summary.CashBalance, "currency"},
+		{"Saldo Cash Bulanan (setelah operasional & restok)", summary.CashBalance, "currency"},
 		{"Saldo QRIS Bulanan", summary.QRISBalance, "currency"},
 		{"Saldo Kumulatif Cash + QRIS Bulanan", summary.TotalBalance, "currency"},
 		{"Rasio Arus Cash Bersih", summary.NetMarginPct, "pct"},
@@ -354,7 +354,7 @@ func (s *FinanceService) GenerateMonthlyExcelReport(startDate, endDate string) (
 			balanceYear = lr.at.Year()
 			balanceMonth = int(lr.at.Month())
 		}
-		cashBalance += lr.cashIn - lr.operationalOut
+		cashBalance += lr.cashIn - lr.operationalOut - lr.restockOut
 		qrisBalance += lr.qrisIn
 		totalCashIn += lr.cashIn
 		totalQRISIn += lr.qrisIn
